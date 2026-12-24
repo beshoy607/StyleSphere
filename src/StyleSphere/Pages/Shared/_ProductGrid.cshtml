@@ -1,0 +1,27 @@
+@model IReadOnlyList<Product>
+<ul class="product-grid">
+    @foreach (var product in Model)
+    {
+        <li>
+            <a asp-page="/details" asp-route-id="@product.ProductID">
+                <partial name="_ProductImage" model="product" />
+                <strong>@product.Name</strong>
+            </a>
+            <small>@product.Category?.Name</small>
+            <div class="row">
+                <span class="price">$@product.Price.ToString("F2")</span>
+                @if (product.Stock > 0)
+                {
+                    <form method="post" asp-page="/AddToCart">
+                        <input type="hidden" name="productId" value="@product.ProductID" />
+                        <button>Add to cart</button>
+                    </form>
+                }
+                else
+                {
+                    <span class="badge bad">Out of stock</span>
+                }
+            </div>
+        </li>
+    }
+</ul>

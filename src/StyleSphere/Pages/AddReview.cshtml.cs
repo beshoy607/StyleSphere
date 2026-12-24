@@ -3,105 +3,62 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using StyleSphere.Data;
 using StyleSphere.Models;
+using StyleSphere.Services;
 
 namespace StyleSphere.Pages;
 
-// This page allows users to add or edit a review for a product
-public class AddReviewModel : PageModel
+public class AddReviewModel(AppDbContext db) : PageModel
 {
-    // Database connection
-    private readonly AppDbContext _db;
+    public Product Product { get; private set; } = new();
+    public int Rating { get; private set; } = 5;
+    public string? Comment { get; private set; }
 
-    // Constructor
-    public AddReviewModel(AppDbContext db)
+    public async Task<IActionResult> OnGetAsync(int productId)
     {
-        _db = db;
-    }
+        var problem = await LoadAsync(productId);
+        if (problem is not null) return problem;
 
-    // This method runs when the page loads (GET request)
-    // productId parameter comes from the URL
-    public IActionResult OnGet(int productId)
-    {
-        // Step 1: Check if user is logged in
-        var userIdStr = HttpContext.Session.GetString("UserId");
-        if (string.IsNullOrEmpty(userIdStr))
-        {
-            return RedirectToPage("/login");
-        }
-
-        // Step 2: Get product from database
-        var product = _db.Products.Find(productId);
-        if (product == null)
-        {
-            return NotFound();
-        }
-
-        // Step 3: Store product in ViewData
-        ViewData["Product"] = product;
-
+        var existing = await ExistingAsync(productId);
+        Rating = existing?.Rating ?? Rating;
+        Comment = existing?.Comment;
         return Page();
     }
 
-    // This method runs when the form is submitted (POST request)
-    // Parameters come from the form fields
-    public IActionResult OnPost(int productId, int rating, string comment)
+    public async Task<IActionResult> OnPostAsync(int productId, int rating, string? comment)
     {
-        // Step 1: Check if user is logged in
-        var userIdStr = HttpContext.Session.GetString("UserId");
-        if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out int userId))
+        var problem = await LoadAsync(productId);
+        if (problem is not null) return problem;
+
+        var review = await ExistingAsync(productId)
+            ?? db.Reviews.Add(new Review { UserID = HttpContext.CurrentUserId(), ProductID = productId }).Entity;
+        (review.Rating, review.Comment, review.ReviewDate) = (rating, comment?.Trim(), DateTime.Today);
+        if (Checks.FirstError(review) is { } error)
         {
-            return RedirectToPage("/login");
+            (Rating, Comment) = (rating, comment);
+            ViewData["ErrorMessage"] = error;
+            return Page();
         }
 
-        // Step 2: Validate rating (must be between 1 and 5)
-        if (rating < 1 || rating > 5)
-        {
-            TempData["ErrorMessage"] = "Rating must be between 1 and 5.";
-            return RedirectToPage("/AddReview", new { productId = productId });
-        }
-
-        // Step 3: Check if product exists
-        var product = _db.Products.Find(productId);
-        if (product == null)
-        {
-            TempData["ErrorMessage"] = "Product not found.";
-            return RedirectToPage("/Products");
-        }
-
-        // Step 4: Check if user already reviewed this product
-        var existingReview = _db.Reviews
-            .FirstOrDefault(r => r.UserID == userId && r.ProductID == productId);
-
-        if (existingReview != null)
-        {
-            // User already reviewed - update existing review
-            existingReview.Rating = rating;
-            existingReview.Comment = comment;
-            existingReview.ReviewDate = DateTime.Now;
-            _db.SaveChanges();
-
-            TempData["SuccessMessage"] = "Review updated successfully!";
-        }
-        else
-        {
-            // User hasn't reviewed yet - create new review
-            var newReview = new Review
-            {
-                UserID = userId,
-                ProductID = productId,
-                Rating = rating,
-                Comment = comment,
-                ReviewDate = DateTime.Now
-            };
-
-            _db.Reviews.Add(newReview);
-            _db.SaveChanges();
-
-            TempData["SuccessMessage"] = "Review added successfully!";
-        }
-
-        // Step 5: Redirect back to product details page
+        await db.SaveChangesAsync();
+        TempData["SuccessMessage"] = "Your review was saved.";
         return RedirectToPage("/details", new { id = productId });
     }
-}
 
+    // Finds the product and makes sure this customer received it.
+    private async Task<IActionResult?> LoadAsync(int productId)
+    {
+        var product = await db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.ProductID == productId);
+        if (product is null) return NotFound();
+        Product = product;
+        if (await db.HasReceivedAsync(HttpContext.CurrentUserId(), productId)) return null;
+
+        TempData["ErrorMessage"] = "You can review a product after you receive it.";
+        return RedirectToPage("/details", new { id = productId });
+    }
+
+    private Task<Review?> ExistingAsync(int productId)
+    {
+        var userId = HttpContext.CurrentUserId();
+        return db.Reviews.FirstOrDefaultAsync(r => r.UserID == userId && r.ProductID == productId);
+    }
+}

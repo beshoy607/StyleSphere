@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
@@ -8,20 +7,23 @@ namespace StyleSphere.Pages;
 [IgnoreAntiforgeryToken]
 public class ErrorModel : PageModel
 {
-    public string? RequestId { get; set; }
+    [BindProperty(SupportsGet = true)] public int Code { get; set; }
 
-    public bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
-
-    private readonly ILogger<ErrorModel> _logger;
-
-    public ErrorModel(ILogger<ErrorModel> logger)
+    public string Heading => Code switch
     {
-        _logger = logger;
-    }
+        StatusCodes.Status403Forbidden => "This page is for admins",
+        StatusCodes.Status404NotFound => "Page not found",
+        StatusCodes.Status429TooManyRequests => "Too many attempts",
+        StatusCodes.Status400BadRequest => "The form has expired",
+        _ => "Something went wrong",
+    };
 
-    public void OnGet()
+    public string Advice => Code switch
     {
-        RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier;
-    }
+        StatusCodes.Status403Forbidden => "Log in with an admin account to open it.",
+        StatusCodes.Status404NotFound => "The address may be wrong, or the product is no longer sold.",
+        StatusCodes.Status429TooManyRequests => "Wait a minute and try again.",
+        StatusCodes.Status400BadRequest => "Go back, reload the page and send it again.",
+        _ => "The problem is on our side. Try again in a moment.",
+    };
 }
-

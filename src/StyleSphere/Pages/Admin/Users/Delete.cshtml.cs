@@ -1,70 +1,42 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using StyleSphere.Data;
-using StyleSphere.Models;
+using StyleSphere.Services;
 
 namespace StyleSphere.Pages.Admin.Users;
 
-// This page allows admin to delete a user
-public class DeleteModel : PageModel
+public class DeleteModel(AppDbContext db) : PageModel
 {
-    // Database connection
-    private readonly AppDbContext _db;
+    public string Name { get; private set; } = "";
 
-    // Constructor
-    public DeleteModel(AppDbContext db)
+    public async Task<IActionResult> OnGetAsync(int id)
     {
-        _db = db;
-    }
-
-    // This method runs when the page loads (GET request)
-    // id parameter comes from the URL
-    public IActionResult OnGet(int? id)
-    {
-        // Step 1: Check if user ID was provided
-        if (id == null)
-        {
-            return NotFound();
-        }
-
-        // Step 2: Get user from database
-        var user = _db.Users.Find(id.Value);
-        if (user == null)
-        {
-            return NotFound();
-        }
-
-        // Step 3: Store user in ViewData so the .cshtml file can use it
-        ViewData["User"] = user;
-
+        var user = await db.Users.FindAsync(id);
+        if (user is null) return NotFound();
+        Name = user.Name;
         return Page();
     }
 
-    // This method runs when the delete button is clicked (POST request)
-    // id parameter comes from the form
-    public IActionResult OnPost(int? id)
+    public async Task<IActionResult> OnPostAsync(int id)
     {
-        // Step 1: Check if user ID was provided
-        if (id == null)
+        if (id == HttpContext.CurrentUserId())
         {
-            return NotFound();
+            TempData["ErrorMessage"] = "You cannot delete your own account.";
+            return RedirectToPage("Index");
         }
 
-        // Step 2: Get user from database
-        var user = _db.Users.Find(id.Value);
-        if (user == null)
+        try
         {
-            TempData["ErrorMessage"] = "User not found.";
-            return RedirectToPage("./Index");
+            await db.Users.Where(u => u.UserID == id).ExecuteDeleteAsync();
+            TempData["SuccessMessage"] = "The user was deleted.";
+        }
+        catch (SqlException error) when (error.IsStillInUse())
+        {
+            TempData["ErrorMessage"] = "This user has orders or reviews, so the account has to stay.";
         }
 
-        // Step 3: Delete user from database
-        _db.Users.Remove(user);
-        _db.SaveChanges();
-
-        // Step 4: Show success message and redirect to user list
-        TempData["SuccessMessage"] = "User deleted successfully!";
-        return RedirectToPage("./Index");
+        return RedirectToPage("Index");
     }
 }
-

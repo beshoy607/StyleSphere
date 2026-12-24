@@ -1,0 +1,6 @@
+@model Category
+<form method="post" class="form">
+    <label>Name <input name="name" value="@Model.Name" maxlength="100" required /></label>
+    <label>Description (optional) <textarea name="description" rows="3" maxlength="500">@Model.Description</textarea></label>
+    <div class="row"><button>Save</button><a asp-page="Index">Cancel</a></div>
+</form>

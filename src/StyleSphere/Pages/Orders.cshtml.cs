@@ -1,46 +1,23 @@
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using StyleSphere.Data;
+using StyleSphere.Models;
+using StyleSphere.Services;
 
 namespace StyleSphere.Pages;
 
-// This page displays all orders for the logged-in user
-public class OrdersModel : PageModel
+public class OrdersModel(AppDbContext db) : PageModel
 {
-    // Database connection
-    private readonly AppDbContext _db;
+    public IReadOnlyList<Order> Orders { get; private set; } = [];
 
-    // Constructor
-    public OrdersModel(AppDbContext db)
+    public async Task OnGetAsync()
     {
-        _db = db;
-    }
-
-    // This method runs when the page loads (GET request)
-    public IActionResult OnGet()
-    {
-        // Step 1: Check if user is logged in
-        var userIdStr = HttpContext.Session.GetString("UserId");
-        if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out int userId))
-        {
-            // User not logged in - redirect to login page
-            return RedirectToPage("/login");
-        }
-
-        // Step 2: Get all orders for this user from database
-        // Include OrderItems and Products so we can display order details
-        var orders = _db.Orders
-            .Include(o => o.OrderItems)
-                .ThenInclude(oi => oi.Product)
+        var userId = HttpContext.CurrentUserId();
+        Orders = await db.Orders.AsNoTracking().AsSplitQuery()
+            .Include(o => o.OrderItems).ThenInclude(i => i.Product)
+            .Include(o => o.Payments)
             .Where(o => o.UserID == userId)
-            .OrderByDescending(o => o.OrderDate)  // Most recent orders first
-            .ToList();
-
-        // Step 3: Store orders in ViewData so the .cshtml file can use them
-        ViewData["Orders"] = orders;
-
-        return Page();
+            .OrderByDescending(o => o.OrderDate).ThenByDescending(o => o.OrderID)
+            .ToListAsync();
     }
 }
-

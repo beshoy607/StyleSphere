@@ -1,0 +1,17 @@
+@model User
+<form method="post" class="form">
+    <label>Name <input name="name" value="@Model.Name" maxlength="100" required /></label>
+    <label>Email <input type="email" name="email" value="@Model.Email" maxlength="100" required /></label>
+    <label>Phone (optional) <input type="tel" name="phone" value="@Model.Phone" maxlength="20" /></label>
+    <label>@(Model.UserID == 0 ? "Password" : "New password (leave empty to keep the old one)")
+        <input type="password" name="password" minlength="@PasswordService.MinimumLength" autocomplete="new-password" required="@(Model.UserID == 0)" /></label>
+    <label>Role
+        <select name="role">
+            @foreach (var role in new[] { Roles.Customer, Roles.Admin })
+            {
+                <option selected="@(role == Model.Role)">@role</option>
+            }
+        </select>
+    </label>
+    <div class="row"><button>Save</button><a asp-page="Index">Cancel</a></div>
+</form>

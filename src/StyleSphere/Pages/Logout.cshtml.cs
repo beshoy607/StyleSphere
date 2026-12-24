@@ -5,10 +5,12 @@ namespace StyleSphere.Pages;
 
 public class LogoutModel : PageModel
 {
-    public IActionResult OnGet()
+    // Only a POST logs out, so an image or link on another site cannot do it.
+    public IActionResult OnGet() => RedirectToPage("/Index");
+
+    public IActionResult OnPost()
     {
         HttpContext.Session.Clear();
         return RedirectToPage("/Index");
     }
 }
-

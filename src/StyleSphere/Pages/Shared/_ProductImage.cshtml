@@ -1,0 +1,9 @@
+@model Product
+@if (string.IsNullOrEmpty(Model.ImageName))
+{
+    <span class="picture empty" aria-hidden="true">@Model.Name[..1]</span>
+}
+else
+{
+    <img class="picture" src="~/images/products/@Model.ImageName" alt="@Model.Name" />
+}

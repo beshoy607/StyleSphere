@@ -1,0 +1,10 @@
+@{ Layout = "_Layout"; }
+<nav class="admin-nav" aria-label="Admin">
+    <a asp-page="/Admin/Index">Dashboard</a>
+    <a asp-page="/Admin/Orders">Orders</a>
+    <a asp-page="/Admin/Products/Index">Products</a>
+    <a asp-page="/Admin/Categories/Index">Categories</a>
+    <a asp-page="/Admin/Users/Index">Users</a>
+    <a asp-page="/Admin/Reports">Reports</a>
+</nav>
+@RenderBody()

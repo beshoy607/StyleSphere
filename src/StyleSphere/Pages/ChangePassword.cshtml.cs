@@ -1,90 +1,35 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using StyleSphere.Data;
+using StyleSphere.Services;
 
 namespace StyleSphere.Pages;
 
-// This page allows users to change their password
-public class ChangePasswordModel : PageModel
+[EnableRateLimiting("login")]
+public class ChangePasswordModel(AppDbContext db, PasswordService passwords) : PageModel
 {
-    // Database connection
-    private readonly AppDbContext _db;
-
-    // Constructor
-    public ChangePasswordModel(AppDbContext db)
+    public void OnGet()
     {
-        _db = db;
     }
 
-    // This method runs when the page loads (GET request)
-    public IActionResult OnGet()
+    public async Task<IActionResult> OnPostAsync(string? oldPassword, string? newPassword, string? confirmPassword)
     {
-        // Check if user is logged in
-        var userIdStr = HttpContext.Session.GetString("UserId");
-        if (string.IsNullOrEmpty(userIdStr))
+        var userId = HttpContext.CurrentUserId();
+        var user = await db.Users.SingleAsync(u => u.UserID == userId);
+        var error = PasswordService.Check(newPassword)
+            ?? (newPassword == confirmPassword ? null : "New password and confirmation do not match.")
+            ?? (passwords.Matches(user, oldPassword ?? "") ? null : "Current password is incorrect. Please try again.");
+        if (error is not null)
         {
-            // User not logged in - redirect to login page
-            return RedirectToPage("/login");
-        }
-        return Page();
-    }
-
-    // This method runs when the form is submitted (POST request)
-    // Parameters come from the form fields
-    public IActionResult OnPost(string oldPassword, string newPassword, string confirmPassword)
-    {
-        // Step 1: Check if user is logged in
-        var userIdStr = HttpContext.Session.GetString("UserId");
-        if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out int userId))
-        {
-            ViewData["ErrorMessage"] = "You must be logged in to change your password.";
+            ViewData["ErrorMessage"] = error;
             return Page();
         }
 
-        // Step 2: Validate that all fields are provided
-        if (string.IsNullOrEmpty(oldPassword) || string.IsNullOrEmpty(newPassword) || string.IsNullOrEmpty(confirmPassword))
-        {
-            ViewData["ErrorMessage"] = "Please fill in all fields.";
-            return Page();
-        }
-
-        // Step 3: Check if new passwords match
-        if (newPassword != confirmPassword)
-        {
-            ViewData["ErrorMessage"] = "New password and confirmation do not match.";
-            return Page();
-        }
-
-        // Step 4: Check new password length (minimum 6 characters)
-        if (newPassword.Length < 6)
-        {
-            ViewData["ErrorMessage"] = "New password must be at least 6 characters long.";
-            return Page();
-        }
-
-        // Step 5: Get user from database
-        var user = _db.Users.Find(userId);
-        if (user == null)
-        {
-            ViewData["ErrorMessage"] = "User not found.";
-            return Page();
-        }
-
-        // Step 6: Verify old password is correct
-        if (user.Password != oldPassword)
-        {
-            ViewData["ErrorMessage"] = "Current password is incorrect. Please try again.";
-            return Page();
-        }
-
-        // Step 7: Update password
-        user.Password = newPassword;  // In a real application, this should be hashed!
-        _db.SaveChanges();
-
-        // Step 8: Show success message
-        ViewData["SuccessMessage"] = "Password changed successfully!";
-        return Page();
+        user.Password = passwords.Hash(newPassword!);
+        await db.SaveChangesAsync();
+        TempData["SuccessMessage"] = "Password changed successfully.";
+        return RedirectToPage();
     }
 }
-

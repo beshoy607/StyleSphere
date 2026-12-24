@@ -1,0 +1,6 @@
+@model OrderTotals
+<dl class="totals">
+    <dt>Subtotal</dt><dd>$@Model.Subtotal.ToString("F2")</dd>
+    <dt>Tax (@OrderTotals.TaxRate.ToString("P0"))</dt><dd>$@Model.Tax.ToString("F2")</dd>
+    <dt>Total</dt><dd><strong>$@Model.Total.ToString("F2")</strong></dd>
+</dl>

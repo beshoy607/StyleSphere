@@ -1,0 +1,23 @@
+@model StyleSphere.Pages.Admin.Products.ProductFormModel
+<form method="post" enctype="multipart/form-data" class="form">
+    <label>Name <input name="name" value="@Model.Product.Name" maxlength="100" required /></label>
+    <label>Description (optional) <textarea name="description" rows="4" maxlength="1000">@Model.Product.Description</textarea></label>
+    <label>Price <input type="number" name="price" step="0.01" min="0.01" value="@Model.Product.Price" required /></label>
+    <label>Stock <input type="number" name="stock" min="0" value="@Model.Product.Stock" required /></label>
+    <label>Category
+        <select name="categoryId" required>
+            <option value="">Choose one</option>
+            @foreach (var category in Model.Categories)
+            {
+                <option value="@category.CategoryID" selected="@(category.CategoryID == Model.Product.CategoryID)">@category.Name</option>
+            }
+        </select>
+    </label>
+    @if (Model.Product.ImageName is not null)
+    {
+        <partial name="_ProductImage" model="Model.Product" />
+    }
+    <label>@(Model.Product.ImageName is null ? "Image" : "New image") (optional; JPG, PNG or GIF up to 5 MB)
+        <input type="file" name="imageFile" accept="image/jpeg,image/png,image/gif" /></label>
+    <div class="row"><button>Save</button><a asp-page="Index">Cancel</a></div>
+</form>

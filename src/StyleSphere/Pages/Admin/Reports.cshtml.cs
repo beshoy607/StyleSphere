@@ -5,71 +5,46 @@ using StyleSphere.Models;
 
 namespace StyleSphere.Pages.Admin;
 
-// This page displays various reports and statistics for the admin
-public class ReportsModel : PageModel
+public record MonthRow(DateOnly Month, int Orders, decimal Revenue);
+public record SalesRow(string Name, int Units, decimal Revenue);
+public record CategoryRow(string Name, int Products);
+
+// Each report is one query that SQL Server adds up. database/03_queries.sql has
+// the same questions, and more, written as SQL.
+public class ReportsModel(AppDbContext db) : PageModel
 {
-    // Database connection
-    private readonly AppDbContext _db;
+    public const int LowStock = 10;
+    private const int BestSellerCount = 10;
 
-    // Constructor
-    public ReportsModel(AppDbContext db)
+    public decimal Revenue { get; private set; }
+    public IReadOnlyList<MonthRow> Months { get; private set; } = [];
+    public IReadOnlyList<SalesRow> BestSellers { get; private set; } = [];
+    public IReadOnlyList<Product> LowStockProducts { get; private set; } = [];
+    public IReadOnlyDictionary<string, int> OrdersByStatus { get; private set; } = new Dictionary<string, int>();
+    public IReadOnlyList<CategoryRow> ProductsByCategory { get; private set; } = [];
+
+    public async Task OnGetAsync()
     {
-        _db = db;
-    }
+        var completed = db.Orders.AsNoTracking().Where(o => o.Status == OrderStatus.Completed);
+        Revenue = await completed.SumAsync(o => o.TotalAmount);
 
-    // This method runs when the page loads (GET request)
-    public void OnGet()
-    {
-        // Step 1: Get all categories
-        var categories = _db.Categories.OrderBy(c => c.Name).ToList();
+        var months = await completed.GroupBy(o => new { o.OrderDate.Year, o.OrderDate.Month })
+            .OrderBy(g => g.Key.Year).ThenBy(g => g.Key.Month)
+            .Select(g => new { g.Key.Year, g.Key.Month, Orders = g.Count(), Revenue = g.Sum(o => o.TotalAmount) })
+            .ToListAsync();
+        Months = months.Select(m => new MonthRow(new DateOnly(m.Year, m.Month, 1), m.Orders, m.Revenue)).ToList();
 
-        // Step 2: Count products in each category
-        // Create a dictionary to store category name and product count
-        var productCountByCategory = new Dictionary<string, int>();
-        
-        foreach (var category in categories)
-        {
-            // Count how many products belong to this category
-            int count = _db.Products.Count(p => p.CategoryID == category.CategoryID);
-            productCountByCategory[category.Name] = count;
-        }
+        var sales = await db.OrderItems.AsNoTracking().Where(i => i.Order!.Status == OrderStatus.Completed)
+            .GroupBy(i => new { i.ProductID, i.Product!.Name })
+            .Select(g => new { g.Key.Name, Units = g.Sum(i => i.Quantity), Revenue = g.Sum(i => i.Quantity * i.Price) })
+            .OrderByDescending(s => s.Units).ThenBy(s => s.Name).Take(BestSellerCount).ToListAsync();
+        BestSellers = sales.Select(s => new SalesRow(s.Name, s.Units, s.Revenue)).ToList();
 
-        // Step 3: Get products with low stock (stock <= 10)
-        var lowStockProducts = _db.Products
-            .Include(p => p.Category)
-            .Where(p => p.Stock <= 10)
-            .OrderBy(p => p.Stock)  // Order by stock (lowest first)
-            .ToList();
-
-        // Step 4: Calculate total revenue from completed orders
-        // Sum all TotalAmount from orders where Status = "Completed"
-        decimal totalRevenue = 0;
-        var completedOrders = _db.Orders.Where(o => o.Status == "Completed").ToList();
-        foreach (var order in completedOrders)
-        {
-            totalRevenue += order.TotalAmount;
-        }
-
-        // Step 5: Count orders by status
-        // Create a dictionary to store status and count
-        var ordersByStatus = new Dictionary<string, int>();
-        
-        // Get all possible order statuses
-        var allOrders = _db.Orders.ToList();
-        var statuses = new[] { "Processing", "Shipped", "Completed", "Cancelled" };
-        
-        foreach (var status in statuses)
-        {
-            // Count orders with this status
-            int count = allOrders.Count(o => o.Status == status);
-            ordersByStatus[status] = count;
-        }
-
-        // Step 6: Store all data in ViewData so the .cshtml file can use it
-        ViewData["ProductCountByCategory"] = productCountByCategory;
-        ViewData["LowStockProducts"] = lowStockProducts;
-        ViewData["TotalRevenue"] = totalRevenue;
-        ViewData["OrdersByStatus"] = ordersByStatus;
+        LowStockProducts = await db.Products.AsNoTracking().Include(p => p.Category)
+            .Where(p => p.Stock <= LowStock).OrderBy(p => p.Stock).ThenBy(p => p.Name).ToListAsync();
+        OrdersByStatus = await db.Orders.GroupBy(o => o.Status)
+            .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count);
+        ProductsByCategory = await db.Categories.OrderBy(c => c.Name)
+            .Select(c => new CategoryRow(c.Name, c.Products.Count)).ToListAsync();
     }
 }
-

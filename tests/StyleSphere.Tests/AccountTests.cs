@@ -40,6 +40,20 @@ public class AccountTests(ShopFixture shop)
         Assert.Contains("Invalid email or password", page.Text);
     }
 
+    [Theory]
+    [InlineData("/Products?sort=name", "/Products?sort=name")]
+    [InlineData("https://evil.example/", "/")]
+    [InlineData("//evil.example/", "/")]
+    public async Task After_login_people_only_go_to_pages_of_this_shop(string returnUrl, string expected)
+    {
+        var page = await shop.NewVisitor().SubmitAsync("/login", new()
+        {
+            ["email"] = "john.doe@stylesphere.example", ["password"] = "demo-customer", ["returnUrl"] = returnUrl,
+        });
+
+        Assert.Equal(expected, page.Path);
+    }
+
     [Fact]
     public async Task Too_many_login_attempts_are_refused()
     {
