@@ -19,6 +19,8 @@ The rules live in the database as well as in the app. Stock cannot go below zero
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and SQL Server LocalDB, which comes with Visual Studio.
 
 ```
+git clone https://github.com/beshoy607/StyleSphere.git
+cd StyleSphere
 sqlcmd -S "(localdb)\MSSQLLocalDB" -Q "CREATE DATABASE StyleSphereShop"
 sqlcmd -S "(localdb)\MSSQLLocalDB" -d StyleSphereShop -i database/01_schema.sql
 sqlcmd -S "(localdb)\MSSQLLocalDB" -d StyleSphereShop -i database/02_seed.sql
