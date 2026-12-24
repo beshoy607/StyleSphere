@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+*.user
+*.db
+*.db-*
+TestResults/
+src/StyleSphere/wwwroot/images/products/*
+!src/StyleSphere/wwwroot/images/products/.gitkeep
