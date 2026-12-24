@@ -58,4 +58,4 @@ The tests create a temporary database from the scripts, use the site the way a b
 
 A team of three students at Zewail City built the first version in fall 2025. Beshoy Nader led the team and worked on the home page, the catalogue, the product pages, the reviews and the design.
 
-The code was revised in December 2026 with the help of an AI assistant. That revision closed the admin pages to visitors, replaced plain-text passwords with hashes, added tax to the saved order, and added order management, search, the SQL questions and the tests.
+The code was revised in December 2026. That revision closed the admin pages to visitors, replaced plain-text passwords with hashes, added tax to the saved order, and added order management, search, the SQL questions and the tests.
